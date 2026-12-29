@@ -59,6 +59,7 @@
   let patternMatched = false;
   let matchHoldTime = 0;
   let portalOpen = 0;
+  let tutorialCompleteTimer = 0;
 
   function resize() {
     width = window.innerWidth;
@@ -231,6 +232,7 @@
     patternMatched = false;
     matchHoldTime = 0;
     portalOpen = 0;
+    tutorialCompleteTimer = 0;
     heat = 0;
     heatGlow = 0;
     shakeTime = 0;
@@ -566,10 +568,32 @@
           score += 150;
           coolAnodes(30);
           spawnBurst(width / 2, height / 2, pattern.color, 28);
+          if (level === 1) {
+            // Phase 16: Revealing Triangulum completes Level 1
+            for (const [a, b] of pattern.edges) {
+              if (!edgeExists(a, b)) {
+                edges.push({ a, b });
+                if (nodes[a]) nodes[a].connected = true;
+                if (nodes[b]) nodes[b].connected = true;
+              }
+            }
+            tutorialCompleteTimer = 1.2;
+          }
           updateHUD();
         }
       } else {
         matchHoldTime = Math.max(0, matchHoldTime - dt * 1.5);
+      }
+    }
+
+    // Phase 16: Advance from Level 1 after brief reveal celebration
+    if (level === 1 && tutorialCompleteTimer > 0) {
+      tutorialCompleteTimer -= dt;
+      if (tutorialCompleteTimer <= 0) {
+        score += 150 * level;
+        level += 1;
+        spawnBurst(width / 2, height / 2, "#ffd166", 28);
+        spawnConstellation(level);
       }
     }
 
