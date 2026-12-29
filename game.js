@@ -46,6 +46,7 @@
   let bgStars = [];
   let nodes = [];
   let edges = []; // { a: index, b: index }
+  let lanes = []; // Phase 17: separate puzzle lanes for Level 2
   let motes = [];
   let particles = [];
 
@@ -202,6 +203,40 @@
   ];
 
   function drawHiddenConstellationHint(cx, cy, maxRadius) {
+    if (lanes.length > 0) {
+      // Phase 17: Draw subtle lane frames and target constellation hints
+      ctx.save();
+      for (const lane of lanes) {
+        ctx.strokeStyle = lane.color;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(lane.cx, lane.cy, lane.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = lane.color;
+        ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText(lane.label, lane.cx, lane.cy - lane.r - 12);
+
+        ctx.globalAlpha = 0.24;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 6]);
+        for (const [a, b] of lane.edges) {
+          const p1 = nodes[a];
+          const p2 = nodes[b];
+          if (!p1 || !p2) continue;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+      return;
+    }
     if (level > STAR_PATTERNS.length) return;
     const pattern = STAR_PATTERNS[level - 1];
     const diff = Math.abs(Math.atan2(Math.sin(starWheelAngle - pattern.targetAngle), Math.cos(starWheelAngle - pattern.targetAngle)));
@@ -228,21 +263,53 @@
   function spawnConstellation(lvl) {
     nodes = [];
     edges = [];
+    lanes = [];
     activeNodeIndex = null;
     patternMatched = false;
     matchHoldTime = 0;
-    portalOpen = 0;
     tutorialCompleteTimer = 0;
+    portalOpen = 0;
     heat = 0;
     heatGlow = 0;
     shakeTime = 0;
-    movesLeft = Math.max(12, 22 - lvl * 2);
+    movesLeft = lvl === 2 ? 22 : Math.max(12, 22 - lvl * 2);
 
     const centerX = width / 2;
     const centerY = height / 2;
     const maxRadius = Math.min(width, height) * 0.23;
 
-    if (lvl <= STAR_PATTERNS.length) {
+    if (lvl === 2) {
+      // Phase 17: Two target constellations in separate puzzle lanes
+      const laneOffset = Math.min(width * 0.22, Math.max(150, maxRadius * 1.15));
+      const laneRadius = maxRadius * 0.68;
+      const laneConfigs = [
+        { pattern: STAR_PATTERNS[1], cx: centerX - laneOffset, cy: centerY, label: "LANE A" },
+        { pattern: STAR_PATTERNS[2], cx: centerX + laneOffset, cy: centerY, label: "LANE B" },
+      ];
+      laneConfigs.forEach((cfg, laneIdx) => {
+        const startIdx = nodes.length;
+        lanes.push({
+          label: `${cfg.label} · ${cfg.pattern.name.toUpperCase()}`,
+          cx: cfg.cx,
+          cy: cfg.cy,
+          r: laneRadius * 1.12,
+          color: cfg.pattern.color,
+          startIdx,
+          edges: cfg.pattern.edges.map(([a, b]) => [startIdx + a, startIdx + b]),
+        });
+        for (const [nx, ny] of cfg.pattern.points) {
+          nodes.push({
+            x: cfg.cx + nx * laneRadius,
+            y: cfg.cy + ny * laneRadius,
+            r: 8,
+            pulse: Math.random() * Math.PI * 2,
+            connected: false,
+            color: cfg.pattern.color,
+            lane: laneIdx,
+          });
+        }
+      });
+    } else if (lvl <= STAR_PATTERNS.length) {
       const pattern = STAR_PATTERNS[lvl - 1];
       for (const [nx, ny] of pattern.points) {
         nodes.push({
@@ -303,6 +370,12 @@
   }
 
   function getTargetLinks() {
+    if (lanes.length > 0) {
+      return lanes.reduce((sum, lane) => sum + lane.edges.length, 0);
+    }
+    if (level <= STAR_PATTERNS.length) {
+      return STAR_PATTERNS[level - 1].edges.length;
+    }
     return nodes.length;
   }
 
@@ -324,6 +397,11 @@
   }
 
   function isValidPatternEdge(a, b) {
+    if (lanes.length > 0) {
+      return lanes.some((lane) =>
+        lane.edges.some(([pa, pb]) => (pa === a && pb === b) || (pa === b && pb === a))
+      );
+    }
     if (level > STAR_PATTERNS.length) return true;
     return STAR_PATTERNS[level - 1].edges.some(
       ([pa, pb]) => (pa === a && pb === b) || (pa === b && pb === a)
