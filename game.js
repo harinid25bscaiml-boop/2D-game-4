@@ -48,6 +48,7 @@
   let wheelStartAngle = 0;
   let patternMatched = false;
   let matchHoldTime = 0;
+  let portalOpen = 0;
 
   function resize() {
     width = window.innerWidth;
@@ -204,6 +205,7 @@
     activeNodeIndex = null;
     patternMatched = false;
     matchHoldTime = 0;
+    portalOpen = 0;
     movesLeft = Math.max(12, 22 - lvl * 2);
 
     const centerX = width / 2;
@@ -472,6 +474,10 @@
         matchHoldTime = Math.max(0, matchHoldTime - dt * 1.5);
       }
     }
+
+    // Smoothly open/close glowing sky portal
+    const targetPortal = patternMatched ? 1 : 0;
+    portalOpen += (targetPortal - portalOpen) * Math.min(1, dt * 3.5);
 
     // Update motes
     for (const m of motes) {
@@ -749,6 +755,42 @@
     ctx.restore();
   }
 
+  function drawSkyPortal() {
+    if (portalOpen <= 0.01) return;
+    const cx = width / 2;
+    const cy = height / 2;
+    const r = Math.min(width, height) * 0.22 * portalOpen;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer glowing sky nebula
+    const grad = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.25);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${(0.85 * portalOpen).toFixed(2)})`);
+    grad.addColorStop(0.28, `rgba(92, 225, 230, ${(0.65 * portalOpen).toFixed(2)})`);
+    grad.addColorStop(0.65, `rgba(80, 120, 255, ${(0.35 * portalOpen).toFixed(2)})`);
+    grad.addColorStop(1, "rgba(10, 20, 50, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swirling portal rings
+    ctx.strokeStyle = `rgba(255, 209, 102, ${(0.55 * portalOpen).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.rotate(elapsed * (0.9 + i * 0.45) * (i % 2 === 0 ? 1 : -1));
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (0.45 + i * 0.24), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   function drawPlanisphereBoard() {
     const cx = width / 2;
     const cy = height / 2;
@@ -822,6 +864,7 @@
 
     drawLabEquipment();
     drawPlanisphereBoard();
+    drawSkyPortal();
     drawHiddenConstellationHint(width / 2, height / 2, Math.min(width, height) * 0.23);
     drawPlanisphereRings();
     drawStarWheel();
