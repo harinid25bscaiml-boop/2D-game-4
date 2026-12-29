@@ -526,6 +526,7 @@
           starWheelAngle = pattern.targetAngle;
           movesLeft += 1; // Refund 1 move for exact constellation match
           score += 150;
+          coolAnodes(30);
           spawnBurst(width / 2, height / 2, pattern.color, 28);
           updateHUD();
         }
