@@ -10,6 +10,7 @@
   const levelValue = document.getElementById("levelValue");
   const linksValue = document.getElementById("linksValue");
   const movesValue = document.getElementById("movesValue");
+  const timerValue = document.getElementById("timerValue");
   const heatFill = document.getElementById("heatFill");
   const heatWarning = document.getElementById("heatWarning");
   const tutorialBanner = document.getElementById("tutorialBanner");
@@ -35,6 +36,7 @@
   let score = 0;
   let level = 1;
   let movesLeft = 20;
+  let levelTimeLeft = null; // Phase 18: countdown timer (null on tutorial Level 1)
 
   // Phase 13 & 14: Overheating glass anodes & warning system
   const MAX_HEAT = 100;
@@ -60,6 +62,7 @@
   let patternMatched = false;
   let matchHoldTime = 0;
   let portalOpen = 0;
+  let anodeHeat = 0; // 0 (cool) to 1 (overheated)
   let tutorialCompleteTimer = 0;
 
   function resize() {
@@ -272,19 +275,20 @@
     heat = 0;
     heatGlow = 0;
     shakeTime = 0;
-    movesLeft = lvl === 2 ? 22 : Math.max(12, 22 - lvl * 2);
+    movesLeft = lvl === 2 ? 14 : Math.max(12, 22 - lvl * 2);
+    levelTimeLeft = lvl === 1 ? null : lvl === 2 ? 60 : Math.max(45, 90 - lvl * 8);
 
     const centerX = width / 2;
     const centerY = height / 2;
     const maxRadius = Math.min(width, height) * 0.23;
 
     if (lvl === 2) {
-      // Phase 17: Two target constellations in separate puzzle lanes
+      // Phase 17 & 18: Two challenging target constellations in separate puzzle lanes
       const laneOffset = Math.min(width * 0.22, Math.max(150, maxRadius * 1.15));
       const laneRadius = maxRadius * 0.68;
       const laneConfigs = [
-        { pattern: STAR_PATTERNS[1], cx: centerX - laneOffset, cy: centerY, label: "LANE A" },
-        { pattern: STAR_PATTERNS[2], cx: centerX + laneOffset, cy: centerY, label: "LANE B" },
+        { pattern: STAR_PATTERNS[4], cx: centerX - laneOffset, cy: centerY, label: "LANE A" },
+        { pattern: STAR_PATTERNS[5], cx: centerX + laneOffset, cy: centerY, label: "LANE B" },
       ];
       laneConfigs.forEach((cfg, laneIdx) => {
         const startIdx = nodes.length;
@@ -457,10 +461,26 @@
       updateHUD();
       return;
     }
+    // Check if the player's move is incorrect (far from targetAngle)
+    if (!patternMatched && level <= STAR_PATTERNS.length) {
+      const pattern = STAR_PATTERNS[level - 1];
+      const diff = Math.abs(
+        Math.atan2(
+          Math.sin(starWheelAngle - pattern.targetAngle),
+          Math.cos(starWheelAngle - pattern.targetAngle)
+        )
+      );
+      if (diff >= 0.25) {
+        anodeHeat = Math.min(1, anodeHeat + 0.16);
+      } else {
+        anodeHeat = Math.max(0, anodeHeat - 0.08);
+      }
+    }
     movesLeft = Math.max(0, movesLeft - 1);
     updateHUD();
-    if (movesLeft === 0) {
-      // Out of moves: reset current constellation
+    if (movesLeft === 0 || anodeHeat >= 1) {
+      // Out of moves or anodes overheated: reset current constellation
+      anodeHeat = 0;
       spawnConstellation(level);
     }
   }
@@ -470,6 +490,16 @@
     levelValue.textContent = level;
     linksValue.textContent = `${edges.length} / ${getTargetLinks()}`;
     if (movesValue) movesValue.textContent = level === 1 ? "∞" : movesLeft;
+    if (timerValue) {
+      if (levelTimeLeft === null) {
+        timerValue.textContent = "∞";
+        timerValue.classList.remove("low-time");
+      } else {
+        const secs = Math.max(0, Math.ceil(levelTimeLeft));
+        timerValue.textContent = `${secs}s`;
+        timerValue.classList.toggle("low-time", secs <= 15);
+      }
+    }
     if (tutorialBanner) {
       const showTutorial = gameState === STATE.PLAYING && level === 1;
       tutorialBanner.classList.toggle("hidden", !showTutorial);
@@ -678,6 +708,18 @@
     // Smoothly open/close glowing sky portal
     const targetPortal = patternMatched ? 1 : 0;
     portalOpen += (targetPortal - portalOpen) * Math.min(1, dt * 3.5);
+
+    // Phase 18: Countdown timer on Level 2+
+    if (levelTimeLeft !== null) {
+      levelTimeLeft -= dt;
+      if (levelTimeLeft <= 0) {
+        levelTimeLeft = 0;
+        spawnBurst(width / 2, height / 2, "#ff3b30", 32);
+        spawnConstellation(level);
+        return;
+      }
+      updateHUD();
+    }
 
     // Passive anode cooling & smooth heat glow
     if (heat > 0) {
@@ -917,6 +959,92 @@
     ctx.restore();
   }
 
+  function drawGlassAnodes() {
+    const cx = width / 2;
+    const cy = height / 2;
+    const boardR = Math.min(width, height) * 0.26;
+    const offsetX = boardR + Math.min(width * 0.12, 110);
+    const tubeW = 18;
+    const tubeH = 92;
+
+    const positions = [
+      [cx - offsetX - 30, cy - tubeH / 2 - 24],
+      [cx - offsetX, cy - tubeH / 2 + 28],
+      [cx + offsetX, cy - tubeH / 2 + 28],
+      [cx + offsetX + 30, cy - tubeH / 2 - 24],
+    ];
+
+    // Interpolate color from cool cyan -> amber -> hot crimson based on anodeHeat
+    const r = Math.round(92 + (255 - 92) * Math.min(1, anodeHeat * 1.4));
+    const g = Math.round(225 - 175 * anodeHeat);
+    const b = Math.round(230 - 190 * anodeHeat);
+    const glowColor = `rgb(${r}, ${g}, ${b})`;
+    const flicker = anodeHeat > 0.65 ? 0.78 + 0.22 * Math.sin(elapsed * 18) : 0.92;
+
+    ctx.save();
+    for (const [x, y] of positions) {
+      // Glass outer cylinder
+      ctx.fillStyle = "rgba(10, 20, 42, 0.75)";
+      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(0.45 + anodeHeat * 0.5).toFixed(2)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(x - tubeW / 2, y, tubeW, tubeH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner glowing anode fill (rises with heat)
+      const fillH = Math.max(12, (tubeH - 12) * (0.18 + anodeHeat * 0.82));
+      ctx.save();
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = (10 + anodeHeat * 24) * flicker;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(0.65 + anodeHeat * 0.35) * flicker})`;
+      ctx.beginPath();
+      ctx.roundRect(x - 4, y + tubeH - 6 - fillH, 8, fillH, 4);
+      ctx.fill();
+      ctx.restore();
+
+      // Brass end caps
+      ctx.fillStyle = "#8a6d3b";
+      ctx.fillRect(x - tubeW / 2 - 2, y - 4, tubeW + 4, 6);
+      ctx.fillRect(x - tubeW / 2 - 2, y + tubeH - 2, tubeW + 4, 6);
+    }
+    ctx.restore();
+  }
+
+  function drawOverheatWarning() {
+    if (anodeHeat < 0.65 || gameState !== STATE.PLAYING) return;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 10);
+    const intensity = Math.min(1, (anodeHeat - 0.65) / 0.35);
+
+    ctx.save();
+    // Pulsing red warning vignette around viewport
+    const grad = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      Math.min(width, height) * 0.32,
+      width / 2,
+      height / 2,
+      Math.max(width, height) * 0.72
+    );
+    grad.addColorStop(0, "rgba(255, 45, 45, 0)");
+    grad.addColorStop(1, `rgba(255, 45, 45, ${(0.22 + 0.25 * intensity) * pulse})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Warning banner text
+    ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = `rgba(255, 110, 90, ${(0.6 + 0.4 * pulse).toFixed(2)})`;
+    ctx.shadowColor = "rgba(255, 40, 40, 0.9)";
+    ctx.shadowBlur = 12;
+    ctx.fillText(
+      `⚠ ANODE OVERHEAT WARNING — ${Math.round(anodeHeat * 100)}%`,
+      width / 2,
+      height - 28
+    );
+    ctx.restore();
+  }
+
   function drawLabEquipment() {
     // Bottom console shelf
     const shelfY = height - 26;
@@ -1123,6 +1251,7 @@
     }
 
     drawLabEquipment();
+    drawGlassAnodes();
     drawPlanisphereBoard();
     drawSkyPortal();
     drawHiddenConstellationHint(width / 2, height / 2, Math.min(width, height) * 0.23);
@@ -1226,6 +1355,7 @@
 
     ctx.restore();
     drawWarningVignette();
+    drawOverheatWarning();
   }
 
   function loop(timestamp) {

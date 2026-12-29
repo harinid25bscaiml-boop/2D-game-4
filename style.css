@@ -83,6 +83,11 @@ body {
   color: var(--accent-cyan);
 }
 
+.hud-value.low-time {
+  color: #ff5a36;
+  text-shadow: 0 0 10px rgba(255, 90, 54, 0.7);
+}
+
 /* Phase 13 & 14: Anode Heat Bar & Warning */
 .heat-item {
   min-width: 112px;
