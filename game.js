@@ -44,6 +44,8 @@
   let isDraggingWheel = false;
   let wheelDragStartAngle = 0;
   let wheelStartAngle = 0;
+  let patternMatched = false;
+  let matchHoldTime = 0;
 
   function resize() {
     width = window.innerWidth;
@@ -198,6 +200,8 @@
     nodes = [];
     edges = [];
     activeNodeIndex = null;
+    patternMatched = false;
+    matchHoldTime = 0;
 
     const centerX = width / 2;
     const centerY = height / 2;
@@ -427,6 +431,29 @@
     elapsed += dt;
 
     if (gameState !== STATE.PLAYING) return;
+
+    // Pattern matching: align star wheel with hidden constellation targetAngle
+    if (!patternMatched && level <= STAR_PATTERNS.length) {
+      const pattern = STAR_PATTERNS[level - 1];
+      const diff = Math.abs(
+        Math.atan2(
+          Math.sin(starWheelAngle - pattern.targetAngle),
+          Math.cos(starWheelAngle - pattern.targetAngle)
+        )
+      );
+      if (diff < 0.14) {
+        matchHoldTime += dt;
+        if (matchHoldTime >= 0.5) {
+          patternMatched = true;
+          starWheelAngle = pattern.targetAngle;
+          score += 150;
+          spawnBurst(width / 2, height / 2, pattern.color, 28);
+          updateHUD();
+        }
+      } else {
+        matchHoldTime = Math.max(0, matchHoldTime - dt * 1.5);
+      }
+    }
 
     // Update motes
     for (const m of motes) {
