@@ -10,6 +10,8 @@
   const levelValue = document.getElementById("levelValue");
   const linksValue = document.getElementById("linksValue");
   const movesValue = document.getElementById("movesValue");
+  const heatFill = document.getElementById("heatFill");
+  const heatWarning = document.getElementById("heatWarning");
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const resumeBtn = document.getElementById("resumeBtn");
@@ -31,6 +33,12 @@
   let score = 0;
   let level = 1;
   let movesLeft = 20;
+
+  // Phase 13 & 14: Overheating glass anodes & warning system
+  const MAX_HEAT = 100;
+  let heat = 0;
+  let heatGlow = 0;
+  let shakeTime = 0;
 
   // Entities
   let bgStars = [];
@@ -206,6 +214,9 @@
     patternMatched = false;
     matchHoldTime = 0;
     portalOpen = 0;
+    heat = 0;
+    heatGlow = 0;
+    shakeTime = 0;
     movesLeft = Math.max(12, 22 - lvl * 2);
 
     const centerX = width / 2;
@@ -293,12 +304,40 @@
     return null;
   }
 
+  function isValidPatternEdge(a, b) {
+    if (level > STAR_PATTERNS.length) return true;
+    return STAR_PATTERNS[level - 1].edges.some(
+      ([pa, pb]) => (pa === a && pb === b) || (pa === b && pb === a)
+    );
+  }
+
+  function addHeat(amount) {
+    heat = Math.min(MAX_HEAT, heat + amount);
+    shakeTime = Math.max(shakeTime, 0.22);
+    updateHUD();
+    if (heat >= MAX_HEAT) {
+      spawnBurst(width / 2, height / 2, "#ff3b30", 36);
+      spawnConstellation(level);
+    }
+  }
+
+  function coolAnodes(amount) {
+    heat = Math.max(0, heat - amount);
+    updateHUD();
+  }
+
   function connectNodes(a, b) {
     if (a === null || b === null || a === b || edgeExists(a, b)) return;
+    if (!isValidPatternEdge(a, b)) {
+      spawnBurst(nodes[b].x, nodes[b].y, "#ff5a36", 16);
+      addHeat(25);
+      return;
+    }
     edges.push({ a, b });
     nodes[a].connected = true;
     nodes[b].connected = true;
     score += 50;
+    coolAnodes(10);
     spawnBurst(nodes[b].x, nodes[b].y, "#5ce1e6", 12);
     updateHUD();
 
@@ -325,6 +364,26 @@
     levelValue.textContent = level;
     linksValue.textContent = `${edges.length} / ${getTargetLinks()}`;
     if (movesValue) movesValue.textContent = movesLeft;
+    if (heatFill) {
+      const pct = Math.round((heat / MAX_HEAT) * 100);
+      heatFill.style.width = `${pct}%`;
+    }
+    if (heatWarning) {
+      const ratio = heat / MAX_HEAT;
+      if (ratio >= 0.65) {
+        heatWarning.classList.remove("hidden");
+        if (ratio >= 0.85) {
+          heatWarning.textContent = "⚠ CRITICAL HEAT";
+          heatWarning.classList.add("critical");
+        } else {
+          heatWarning.textContent = "⚠ ANODE OVERHEAT";
+          heatWarning.classList.remove("critical");
+        }
+      } else {
+        heatWarning.classList.add("hidden");
+        heatWarning.classList.remove("critical");
+      }
+    }
   }
 
   function startGame() {
@@ -479,6 +538,14 @@
     const targetPortal = patternMatched ? 1 : 0;
     portalOpen += (targetPortal - portalOpen) * Math.min(1, dt * 3.5);
 
+    // Passive anode cooling & smooth heat glow
+    if (heat > 0) {
+      heat = Math.max(0, heat - dt * 1.5);
+      updateHUD();
+    }
+    heatGlow += (heat / MAX_HEAT - heatGlow) * Math.min(1, dt * 6);
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
     // Update motes
     for (const m of motes) {
       m.x += m.vx * dt;
@@ -537,6 +604,18 @@
     ctx.save();
     ctx.translate(x, y);
 
+    const hRatio = Math.max(0, Math.min(1, heatGlow));
+
+    // Phase 14: Pulsing warning halo when anodes are close to overheating
+    if (hRatio >= 0.65) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(elapsed * (hRatio >= 0.85 ? 16 : 9));
+      ctx.strokeStyle = `rgba(255, 65, 40, ${(0.35 + warnPulse * 0.55).toFixed(2)})`;
+      ctx.lineWidth = 2 + warnPulse * 2;
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.05, w * (0.95 + warnPulse * 0.25), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Brass base socket
     const baseGrad = ctx.createLinearGradient(-w * 0.55, 0, w * 0.55, 0);
     baseGrad.addColorStop(0, "#3a2c1a");
@@ -545,29 +624,40 @@
     ctx.fillStyle = baseGrad;
     ctx.fillRect(-w * 0.55, h * 0.35, w * 1.1, h * 0.22);
 
-    // Glass envelope
+    // Glass envelope (tints red-orange as heat rises)
     ctx.beginPath();
     ctx.roundRect(-w * 0.45, -h * 0.45, w * 0.9, h * 0.82, [w * 0.45, w * 0.45, 6, 6]);
-    ctx.fillStyle = "rgba(20, 38, 62, 0.45)";
+    const envR = Math.round(20 + hRatio * 145);
+    const envG = Math.round(38 + hRatio * 15 - hRatio * 20);
+    const envB = Math.round(62 * (1 - hRatio * 0.75));
+    ctx.fillStyle = `rgba(${envR}, ${envG}, ${envB}, ${(0.45 + hRatio * 0.28).toFixed(2)})`;
     ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(160, 215, 255, 0.28)";
+    ctx.lineWidth = 1.5 + hRatio * 1.2;
+    ctx.strokeStyle = hRatio > 0.5
+      ? `rgba(255, ${Math.round(160 * (1 - hRatio * 0.7))}, 90, ${(0.45 + hRatio * 0.45).toFixed(2)})`
+      : "rgba(160, 215, 255, 0.28)";
     ctx.stroke();
 
-    // Inner glowing filament
-    const flicker = 0.78 + 0.22 * Math.sin(elapsed * 7 + phase);
-    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, w * 0.9);
-    glow.addColorStop(0, `rgba(255, 175, 75, ${0.55 * flicker})`);
-    glow.addColorStop(0.5, `rgba(255, 110, 40, ${0.2 * flicker})`);
-    glow.addColorStop(1, "rgba(255, 110, 40, 0)");
+    // Inner glowing filament (shifts amber -> incandescent orange/crimson)
+    const flickerSpeed = 7 + hRatio * 18;
+    const flicker = (0.78 + hRatio * 0.22) + 0.22 * Math.sin(elapsed * flickerSpeed + phase);
+    const glowR = w * (0.9 + hRatio * 0.95);
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, glowR);
+    const gMid = Math.round(175 - hRatio * 115);
+    const bMid = Math.round(75 - hRatio * 55);
+    glow.addColorStop(0, `rgba(255, ${Math.round(190 + hRatio * 65)}, ${Math.round(90 + hRatio * 120)}, ${Math.min(1, (0.55 + hRatio * 0.45) * flicker)})`);
+    glow.addColorStop(0.5, `rgba(255, ${gMid}, ${bMid}, ${Math.min(0.85, (0.2 + hRatio * 0.45) * flicker)})`);
+    glow.addColorStop(1, "rgba(255, 50, 20, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, w * 0.9, 0, Math.PI * 2);
+    ctx.arc(0, 0, glowR, 0, Math.PI * 2);
     ctx.fill();
 
     // Filament coil
-    ctx.strokeStyle = `rgba(255, 210, 120, ${0.9 * flicker})`;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = hRatio > 0.6
+      ? `rgba(255, 240, 210, ${Math.min(1, 0.95 * flicker)})`
+      : `rgba(255, 210, 120, ${0.9 * flicker})`;
+    ctx.lineWidth = 2 + hRatio * 1.4;
     ctx.beginPath();
     ctx.moveTo(-w * 0.14, h * 0.22);
     ctx.lineTo(-w * 0.14, -h * 0.15);
@@ -584,6 +674,29 @@
     ctx.lineTo(-w * 0.28, h * 0.2);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  function drawWarningVignette() {
+    if (heatGlow < 0.65) return;
+    const intensity = Math.min(1, (heatGlow - 0.65) / 0.35);
+    const pulse = 0.55 + 0.45 * Math.sin(elapsed * (heatGlow >= 0.85 ? 12 : 6));
+    const alpha = intensity * pulse * 0.42;
+
+    const grad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.5,
+      Math.min(width, height) * 0.28,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.68
+    );
+    grad.addColorStop(0, "rgba(255, 40, 20, 0)");
+    grad.addColorStop(1, `rgba(255, 45, 25, ${alpha.toFixed(3)})`);
+
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
 
@@ -851,6 +964,12 @@
   function render() {
     ctx.clearRect(0, 0, width, height);
 
+    ctx.save();
+    if (shakeTime > 0 || heatGlow >= 0.85) {
+      const mag = shakeTime > 0 ? 4 * (shakeTime / 0.22) : 1.8;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
     drawLabBackdrop();
 
     // Glowing background stars
@@ -869,7 +988,10 @@
     drawPlanisphereRings();
     drawStarWheel();
 
-    if (gameState === STATE.MENU) return;
+    if (gameState === STATE.MENU) {
+      ctx.restore();
+      return;
+    }
 
     // Active drag filament
     if (activeNodeIndex !== null && nodes[activeNodeIndex]) {
@@ -934,6 +1056,9 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    ctx.restore();
+    drawWarningVignette();
   }
 
   function loop(timestamp) {
