@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Filament Planisphere</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span id="scoreValue" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">CONSTELLATION</span>
+          <span id="levelValue" class="hud-value">1</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-item">
+          <span class="hud-label">FILAMENTS</span>
+          <span id="linksValue" class="hud-value">0 / 0</span>
+        </div>
+        <button id="pauseBtn" class="icon-btn" title="Pause (P)">❚❚</button>
+      </div>
+    </div>
+
+    <!-- Start / Title Overlay -->
+    <div id="menuOverlay" class="overlay">
+      <div class="card">
+        <p class="subtitle">PHASE 1 · CELESTIAL WEAVER</p>
+        <h1 class="title">FILAMENT<br />PLANISPHERE</h1>
+        <p class="description">
+          Connect the pulsing stars with glowing filaments to complete each
+          constellation. Collect drifting lumen motes for bonus points.
+        </p>
+        <div class="controls-hint">
+          <span><strong>Click &amp; Drag</strong> (or click star-to-star) to weave filaments</span>
+          <span><strong>P / Esc</strong> to pause</span>
+        </div>
+        <button id="startBtn" class="primary-btn">BEGIN OBSERVATION</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="card">
+        <h2 class="title-sm">OBSERVATION PAUSED</h2>
+        <div class="btn-group">
+          <button id="resumeBtn" class="primary-btn">RESUME</button>
+          <button id="restartBtn" class="secondary-btn">RESTART</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
