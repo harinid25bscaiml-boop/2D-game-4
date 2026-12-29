@@ -64,26 +64,103 @@
     }));
   }
 
+  const STAR_PATTERNS = [
+    {
+      name: "Cassiopeia",
+      color: "#5ce1e6",
+      points: [
+        [-0.75, -0.25],
+        [-0.35, 0.3],
+        [0.0, -0.15],
+        [0.38, 0.35],
+        [0.75, -0.2],
+      ],
+    },
+    {
+      name: "Lyra",
+      color: "#ffd166",
+      points: [
+        [0.0, -0.75],
+        [-0.3, -0.35],
+        [0.28, -0.32],
+        [-0.35, 0.45],
+        [0.32, 0.48],
+      ],
+    },
+    {
+      name: "Cygnus",
+      color: "#7df9ff",
+      points: [
+        [0.0, -0.78],
+        [0.0, -0.15],
+        [0.0, 0.72],
+        [-0.72, -0.1],
+        [0.72, -0.1],
+      ],
+    },
+    {
+      name: "Orion",
+      color: "#a5b4fc",
+      points: [
+        [-0.45, -0.72],
+        [0.45, -0.68],
+        [-0.22, -0.05],
+        [0.0, 0.0],
+        [0.22, 0.05],
+        [-0.42, 0.72],
+        [0.45, 0.68],
+      ],
+    },
+    {
+      name: "Draco",
+      color: "#6ee7b7",
+      points: [
+        [-0.7, -0.5],
+        [-0.45, -0.15],
+        [-0.1, -0.4],
+        [0.25, 0.05],
+        [0.55, -0.25],
+        [0.72, 0.25],
+        [0.35, 0.62],
+      ],
+    },
+  ];
+
   function spawnConstellation(lvl) {
     nodes = [];
     edges = [];
     activeNodeIndex = null;
 
-    const nodeCount = Math.min(4 + lvl, 10);
     const centerX = width / 2;
     const centerY = height / 2;
-    const maxRadius = Math.min(width, height) * 0.34;
+    const maxRadius = Math.min(width, height) * 0.23;
 
-    for (let i = 0; i < nodeCount; i++) {
-      const angle = (i / nodeCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const dist = maxRadius * (0.45 + Math.random() * 0.55);
-      nodes.push({
-        x: centerX + Math.cos(angle) * dist,
-        y: centerY + Math.sin(angle) * dist,
-        r: 9,
-        pulse: Math.random() * Math.PI * 2,
-        connected: false,
-      });
+    if (lvl <= STAR_PATTERNS.length) {
+      const pattern = STAR_PATTERNS[lvl - 1];
+      for (const [nx, ny] of pattern.points) {
+        nodes.push({
+          x: centerX + nx * maxRadius,
+          y: centerY + ny * maxRadius,
+          r: 9,
+          pulse: Math.random() * Math.PI * 2,
+          connected: false,
+          color: pattern.color,
+        });
+      }
+    } else {
+      const nodeCount = Math.min(4 + lvl, 10);
+      for (let i = 0; i < nodeCount; i++) {
+        const angle = (i / nodeCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+        const dist = maxRadius * (0.45 + Math.random() * 0.55);
+        nodes.push({
+          x: centerX + Math.cos(angle) * dist,
+          y: centerY + Math.sin(angle) * dist,
+          r: 9,
+          pulse: Math.random() * Math.PI * 2,
+          connected: false,
+          color: "#5ce1e6",
+        });
+      }
     }
 
     spawnMotes(3 + Math.floor(lvl / 2));
@@ -559,6 +636,41 @@
     ctx.restore();
   }
 
+  function drawPlanisphereBoard() {
+    const cx = width / 2;
+    const cy = height / 2;
+    const boardR = Math.min(width, height) * 0.26;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Deep celestial chart disc
+    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, boardR);
+    grad.addColorStop(0, "rgba(18, 32, 72, 0.72)");
+    grad.addColorStop(1, "rgba(6, 11, 28, 0.85)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, boardR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle coordinate grid (crosshairs + concentric circles)
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.14)";
+    ctx.lineWidth = 1;
+    for (const ratio of [0.35, 0.7]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, boardR * ratio, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-boardR, 0);
+    ctx.lineTo(boardR, 0);
+    ctx.moveTo(0, -boardR);
+    ctx.lineTo(0, boardR);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawPlanisphereRings() {
     const cx = width / 2;
     const cy = height / 2;
@@ -596,6 +708,7 @@
     }
 
     drawLabEquipment();
+    drawPlanisphereBoard();
     drawPlanisphereRings();
     drawStarWheel();
 
@@ -646,8 +759,8 @@
       const pulse = 1 + 0.18 * Math.sin(elapsed * 3 + n.pulse);
       const isSelected = i === activeNodeIndex;
 
-      ctx.fillStyle = isSelected ? "#ffd166" : n.connected ? "#5ce1e6" : "#ffffff";
-      ctx.shadowColor = isSelected ? "#ffd166" : "#5ce1e6";
+      ctx.fillStyle = isSelected ? "#ffd166" : n.connected ? (n.color || "#5ce1e6") : "#ffffff";
+      ctx.shadowColor = isSelected ? "#ffd166" : (n.color || "#5ce1e6");
       ctx.shadowBlur = isSelected ? 18 : 10;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r * pulse, 0, Math.PI * 2);
