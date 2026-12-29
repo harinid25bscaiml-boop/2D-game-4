@@ -6,6 +6,14 @@
   const hud = document.getElementById("hud");
   const menuOverlay = document.getElementById("menuOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
+  const winOverlay = document.getElementById("winOverlay");
+  const loseOverlay = document.getElementById("loseOverlay");
+  const winTitle = document.getElementById("winTitle");
+  const winScoreText = document.getElementById("winScoreText");
+  const loseReason = document.getElementById("loseReason");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const winRestartBtn = document.getElementById("winRestartBtn");
+  const loseRestartBtn = document.getElementById("loseRestartBtn");
   const scoreValue = document.getElementById("scoreValue");
   const levelValue = document.getElementById("levelValue");
   const linksValue = document.getElementById("linksValue");
@@ -25,6 +33,8 @@
     MENU: "MENU",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
+    WIN: "WIN",
+    LOSE: "LOSE",
   };
 
   let gameState = STATE.MENU;
@@ -412,6 +422,27 @@
     );
   }
 
+  function showWinScreen() {
+    gameState = STATE.WIN;
+    if (winTitle) winTitle.textContent = `LEVEL ${level} CLEARED`;
+    if (winScoreText) winScoreText.textContent = `Score: ${score}`;
+    if (winOverlay) winOverlay.classList.remove("hidden");
+  }
+
+  function showLoseScreen(reason) {
+    gameState = STATE.LOSE;
+    if (loseReason) loseReason.textContent = `${reason} · Score: ${score}`;
+    if (loseOverlay) loseOverlay.classList.remove("hidden");
+  }
+
+  function goToNextLevel() {
+    level += 1;
+    if (winOverlay) winOverlay.classList.add("hidden");
+    spawnConstellation(level);
+    gameState = STATE.PLAYING;
+    updateHUD();
+  }
+
   function addHeat(amount) {
     heat = Math.min(MAX_HEAT, heat + amount);
     shakeTime = Math.max(shakeTime, 0.22);
@@ -423,7 +454,7 @@
         return;
       }
       spawnBurst(width / 2, height / 2, "#ff3b30", 36);
-      spawnConstellation(level);
+      showLoseScreen("Glass anodes overheated!");
     }
   }
 
@@ -449,9 +480,8 @@
 
     if (edges.length >= getTargetLinks()) {
       score += 150 * level;
-      level += 1;
       spawnBurst(width / 2, height / 2, "#ffd166", 28);
-      spawnConstellation(level);
+      showWinScreen();
     }
   }
 
@@ -471,17 +501,16 @@
         )
       );
       if (diff >= 0.25) {
-        anodeHeat = Math.min(1, anodeHeat + 0.16);
+        addHeat(16);
       } else {
-        anodeHeat = Math.max(0, anodeHeat - 0.08);
+        coolAnodes(8);
       }
     }
+    if (gameState !== STATE.PLAYING) return;
     movesLeft = Math.max(0, movesLeft - 1);
     updateHUD();
-    if (movesLeft === 0 || anodeHeat >= 1) {
-      // Out of moves or anodes overheated: reset current constellation
-      anodeHeat = 0;
-      spawnConstellation(level);
+    if (movesLeft === 0) {
+      showLoseScreen("Out of moves!");
     }
   }
 
@@ -536,11 +565,14 @@
   function startGame() {
     score = 0;
     level = 1;
+    starWheelAngle = 0;
     particles = [];
     spawnConstellation(level);
     gameState = STATE.PLAYING;
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
+    if (winOverlay) winOverlay.classList.add("hidden");
+    if (loseOverlay) loseOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
     updateHUD();
   }
@@ -634,7 +666,7 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "p" || e.key === "P" || e.key === "Escape") {
-      if (gameState !== STATE.MENU) togglePause();
+      if (gameState === STATE.PLAYING || gameState === STATE.PAUSED) togglePause();
     } else if (gameState === STATE.PLAYING) {
       if (e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") {
         starWheelAngle -= 0.12;
@@ -650,6 +682,9 @@
   pauseBtn.addEventListener("click", togglePause);
   resumeBtn.addEventListener("click", togglePause);
   restartBtn.addEventListener("click", startGame);
+  if (nextLevelBtn) nextLevelBtn.addEventListener("click", goToNextLevel);
+  if (winRestartBtn) winRestartBtn.addEventListener("click", startGame);
+  if (loseRestartBtn) loseRestartBtn.addEventListener("click", startGame);
   window.addEventListener("resize", resize);
 
   // Update & Render
@@ -699,9 +734,8 @@
       tutorialCompleteTimer -= dt;
       if (tutorialCompleteTimer <= 0) {
         score += 150 * level;
-        level += 1;
         spawnBurst(width / 2, height / 2, "#ffd166", 28);
-        spawnConstellation(level);
+        showWinScreen();
       }
     }
 
@@ -715,7 +749,7 @@
       if (levelTimeLeft <= 0) {
         levelTimeLeft = 0;
         spawnBurst(width / 2, height / 2, "#ff3b30", 32);
-        spawnConstellation(level);
+        showLoseScreen("Time expired!");
         return;
       }
       updateHUD();
