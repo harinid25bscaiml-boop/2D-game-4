@@ -79,6 +79,31 @@
         </div>
       </div>
     </div>
+
+    <!-- Phase 19: Win Overlay -->
+    <div id="winOverlay" class="overlay hidden">
+      <div class="card">
+        <p class="subtitle">CONSTELLATION COMPLETE</p>
+        <h2 id="winTitle" class="title-sm">LEVEL 1 CLEARED</h2>
+        <p id="winScoreText" class="description">Score: 0</p>
+        <div class="btn-group">
+          <button id="nextLevelBtn" class="primary-btn">NEXT LEVEL</button>
+          <button id="winRestartBtn" class="secondary-btn">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 19: Lose Overlay -->
+    <div id="loseOverlay" class="overlay hidden">
+      <div class="card">
+        <p class="subtitle">OBSERVATION FAILED</p>
+        <h2 class="title-sm">SYSTEM OVERLOAD</h2>
+        <p id="loseReason" class="description">Anodes overheated.</p>
+        <div class="btn-group">
+          <button id="loseRestartBtn" class="primary-btn">RESTART</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="game.js"></script>
