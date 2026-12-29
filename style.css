@@ -131,6 +131,39 @@ body {
   50% { opacity: 1; transform: scale(1.03); }
 }
 
+/* Phase 15: Tutorial Guidance Banner */
+.tutorial-banner {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(8, 16, 36, 0.86);
+  border: 1px solid rgba(92, 225, 230, 0.45);
+  box-shadow: 0 0 24px rgba(92, 225, 230, 0.18);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  z-index: 6;
+  max-width: 90vw;
+}
+
+.tutorial-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+.tutorial-text {
+  font-size: 0.85rem;
+  color: var(--text-main);
+}
+
 .icon-btn {
   pointer-events: auto;
   width: 42px;

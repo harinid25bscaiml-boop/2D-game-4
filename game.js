@@ -12,6 +12,8 @@
   const movesValue = document.getElementById("movesValue");
   const heatFill = document.getElementById("heatFill");
   const heatWarning = document.getElementById("heatWarning");
+  const tutorialBanner = document.getElementById("tutorialBanner");
+  const tutorialText = document.getElementById("tutorialText");
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const resumeBtn = document.getElementById("resumeBtn");
@@ -78,6 +80,21 @@
   }
 
   const STAR_PATTERNS = [
+    {
+      name: "Triangulum",
+      color: "#7df9ff",
+      targetAngle: 0.0,
+      points: [
+        [0.0, -0.58],
+        [-0.55, 0.42],
+        [0.55, 0.42],
+      ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ],
+    },
     {
       name: "Cassiopeia",
       color: "#5ce1e6",
@@ -316,6 +333,11 @@
     shakeTime = Math.max(shakeTime, 0.22);
     updateHUD();
     if (heat >= MAX_HEAT) {
+      if (level === 1) {
+        heat = MAX_HEAT * 0.5;
+        updateHUD();
+        return;
+      }
       spawnBurst(width / 2, height / 2, "#ff3b30", 36);
       spawnConstellation(level);
     }
@@ -351,6 +373,10 @@
 
   function consumeMove() {
     if (gameState !== STATE.PLAYING) return;
+    if (level === 1) {
+      updateHUD();
+      return;
+    }
     movesLeft = Math.max(0, movesLeft - 1);
     updateHUD();
     if (movesLeft === 0) {
@@ -363,7 +389,18 @@
     scoreValue.textContent = score;
     levelValue.textContent = level;
     linksValue.textContent = `${edges.length} / ${getTargetLinks()}`;
-    if (movesValue) movesValue.textContent = movesLeft;
+    if (movesValue) movesValue.textContent = level === 1 ? "∞" : movesLeft;
+    if (tutorialBanner) {
+      const showTutorial = gameState === STATE.PLAYING && level === 1;
+      tutorialBanner.classList.toggle("hidden", !showTutorial);
+      if (showTutorial && tutorialText) {
+        const remaining = Math.max(0, getTargetLinks() - edges.length);
+        tutorialText.textContent =
+          remaining > 0
+            ? `Connect the highlighted stars (${remaining} left) following the dashed guide line · ∞ moves`
+            : "Triangulum complete! Advancing to the next constellation…";
+      }
+    }
     if (heatFill) {
       const pct = Math.round((heat / MAX_HEAT) * 100);
       heatFill.style.width = `${pct}%`;
@@ -395,6 +432,7 @@
     menuOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
+    updateHUD();
   }
 
   function togglePause() {
@@ -1005,6 +1043,32 @@
       ctx.lineTo(pointer.x, pointer.y);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+
+    // Phase 15: Draw next-step practice guide line on Level 1
+    if (level === 1 && level <= STAR_PATTERNS.length) {
+      const nextEdge = STAR_PATTERNS[0].edges.find(([a, b]) => !edgeExists(a, b));
+      if (nextEdge && nodes[nextEdge[0]] && nodes[nextEdge[1]]) {
+        const a = nodes[nextEdge[0]];
+        const b = nodes[nextEdge[1]];
+        const pulse = 0.55 + 0.45 * Math.sin(elapsed * 4.5);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 209, 102, ${(0.35 + pulse * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -elapsed * 28;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (const n of [a, b]) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r + 7 + pulse * 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
     // Completed filaments
