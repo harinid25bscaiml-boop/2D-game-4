@@ -9,6 +9,7 @@
   const scoreValue = document.getElementById("scoreValue");
   const levelValue = document.getElementById("levelValue");
   const linksValue = document.getElementById("linksValue");
+  const movesValue = document.getElementById("movesValue");
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const resumeBtn = document.getElementById("resumeBtn");
@@ -29,6 +30,7 @@
 
   let score = 0;
   let level = 1;
+  let movesLeft = 20;
 
   // Entities
   let bgStars = [];
@@ -202,6 +204,7 @@
     activeNodeIndex = null;
     patternMatched = false;
     matchHoldTime = 0;
+    movesLeft = Math.max(12, 22 - lvl * 2);
 
     const centerX = width / 2;
     const centerY = height / 2;
@@ -305,10 +308,21 @@
     }
   }
 
+  function consumeMove() {
+    if (gameState !== STATE.PLAYING) return;
+    movesLeft = Math.max(0, movesLeft - 1);
+    updateHUD();
+    if (movesLeft === 0) {
+      // Out of moves: reset current constellation
+      spawnConstellation(level);
+    }
+  }
+
   function updateHUD() {
     scoreValue.textContent = score;
     levelValue.textContent = level;
     linksValue.textContent = `${edges.length} / ${getTargetLinks()}`;
+    if (movesValue) movesValue.textContent = movesLeft;
   }
 
   function startGame() {
@@ -394,6 +408,7 @@
   });
 
   window.addEventListener("pointerup", () => {
+    if (isDraggingWheel) consumeMove();
     pointer.down = false;
     isDraggingWheel = false;
   });
@@ -414,8 +429,10 @@
     } else if (gameState === STATE.PLAYING) {
       if (e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") {
         starWheelAngle -= 0.12;
+        consumeMove();
       } else if (e.key === "e" || e.key === "E" || e.key === "ArrowRight") {
         starWheelAngle += 0.12;
+        consumeMove();
       }
     }
   });
