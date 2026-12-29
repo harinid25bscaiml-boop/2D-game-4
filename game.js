@@ -262,6 +262,197 @@
     }
   }
 
+  function drawLabBackdrop() {
+    // Deep laboratory gradient
+    const bgGrad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.45,
+      Math.min(width, height) * 0.1,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.85
+    );
+    bgGrad.addColorStop(0, "#0d1b2a");
+    bgGrad.addColorStop(0.55, "#070f1c");
+    bgGrad.addColorStop(1, "#03060d");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle blueprint / laboratory grid
+    ctx.save();
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.04)";
+    ctx.lineWidth = 1;
+    const gridSize = 48;
+    for (let x = 0; x < width; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < height; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawVacuumTube(x, y, w, h, phase) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Brass base socket
+    const baseGrad = ctx.createLinearGradient(-w * 0.55, 0, w * 0.55, 0);
+    baseGrad.addColorStop(0, "#3a2c1a");
+    baseGrad.addColorStop(0.5, "#8c6d3f");
+    baseGrad.addColorStop(1, "#2b2012");
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(-w * 0.55, h * 0.35, w * 1.1, h * 0.22);
+
+    // Glass envelope
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.45, -h * 0.45, w * 0.9, h * 0.82, [w * 0.45, w * 0.45, 6, 6]);
+    ctx.fillStyle = "rgba(20, 38, 62, 0.45)";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(160, 215, 255, 0.28)";
+    ctx.stroke();
+
+    // Inner glowing filament
+    const flicker = 0.78 + 0.22 * Math.sin(elapsed * 7 + phase);
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, w * 0.9);
+    glow.addColorStop(0, `rgba(255, 175, 75, ${0.55 * flicker})`);
+    glow.addColorStop(0.5, `rgba(255, 110, 40, ${0.2 * flicker})`);
+    glow.addColorStop(1, "rgba(255, 110, 40, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Filament coil
+    ctx.strokeStyle = `rgba(255, 210, 120, ${0.9 * flicker})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.14, h * 0.22);
+    ctx.lineTo(-w * 0.14, -h * 0.15);
+    ctx.lineTo(0, -h * 0.24);
+    ctx.lineTo(w * 0.14, -h * 0.15);
+    ctx.lineTo(w * 0.14, h * 0.22);
+    ctx.stroke();
+
+    // Glass specular highlight
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.28, -h * 0.3);
+    ctx.lineTo(-w * 0.28, h * 0.2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawOscilloscope(x, y, w, h) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Casing
+    ctx.fillStyle = "rgba(12, 22, 38, 0.8)";
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Screen
+    const pad = 10;
+    const sw = w - pad * 2;
+    const sh = h - pad * 2;
+    ctx.fillStyle = "rgba(4, 14, 22, 0.9)";
+    ctx.fillRect(pad, pad, sw, sh);
+
+    // Live sine wave
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.75)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let i = 0; i <= sw; i += 3) {
+      const t = (i / sw) * Math.PI * 4 + elapsed * 3.2;
+      const py = pad + sh * 0.5 + Math.sin(t) * (sh * 0.28) * Math.cos(elapsed * 0.7);
+      if (i === 0) ctx.moveTo(pad + i, py);
+      else ctx.lineTo(pad + i, py);
+    }
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawGauge(x, y, r, phase) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Brass rim
+    ctx.fillStyle = "rgba(14, 22, 38, 0.85)";
+    ctx.strokeStyle = "rgba(190, 150, 85, 0.55)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tick marks
+    ctx.strokeStyle = "rgba(220, 235, 255, 0.35)";
+    ctx.lineWidth = 1;
+    for (let i = -4; i <= 4; i++) {
+      const a = (i / 4) * (Math.PI * 0.75) - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (r * 0.7), Math.sin(a) * (r * 0.7));
+      ctx.lineTo(Math.cos(a) * (r * 0.88), Math.sin(a) * (r * 0.88));
+      ctx.stroke();
+    }
+
+    // Oscillating needle
+    const needleAngle = -Math.PI / 2 + Math.sin(elapsed * 1.4 + phase) * 0.9;
+    ctx.strokeStyle = "#ff9e44";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(needleAngle) * (r * 0.72), Math.sin(needleAngle) * (r * 0.72));
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawLabEquipment() {
+    // Bottom console shelf
+    const shelfY = height - 26;
+    ctx.fillStyle = "rgba(15, 24, 42, 0.75)";
+    ctx.fillRect(0, shelfY, width, 26);
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.18)";
+    ctx.beginPath();
+    ctx.moveTo(0, shelfY);
+    ctx.lineTo(width, shelfY);
+    ctx.stroke();
+
+    // Vacuum tubes along left & right consoles
+    drawVacuumTube(56, height - 68, 34, 68, 0.2);
+    drawVacuumTube(104, height - 62, 28, 56, 1.7);
+    drawVacuumTube(width - 56, height - 68, 34, 68, 2.9);
+    drawVacuumTube(width - 104, height - 62, 28, 56, 4.1);
+
+    // Oscilloscope & pressure gauges
+    if (width > 560) {
+      drawOscilloscope(148, height - 96, 140, 66);
+      drawGauge(width - 165, height - 64, 24, 0.5);
+      drawGauge(width - 222, height - 64, 20, 2.1);
+    }
+  }
+
   function drawPlanisphereRings() {
     const cx = width / 2;
     const cy = height / 2;
@@ -287,7 +478,9 @@
   function render() {
     ctx.clearRect(0, 0, width, height);
 
-    // Background stars
+    drawLabBackdrop();
+
+    // Glowing background stars
     for (const s of bgStars) {
       const alpha = 0.35 + 0.45 * Math.sin(elapsed * s.speed + s.phase);
       ctx.fillStyle = `rgba(220, 235, 255, ${alpha.toFixed(2)})`;
@@ -296,6 +489,7 @@
       ctx.fill();
     }
 
+    drawLabEquipment();
     drawPlanisphereRings();
 
     if (gameState === STATE.MENU) return;
