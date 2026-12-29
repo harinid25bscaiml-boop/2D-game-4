@@ -68,6 +68,7 @@
     {
       name: "Cassiopeia",
       color: "#5ce1e6",
+      targetAngle: 0.45,
       points: [
         [-0.75, -0.25],
         [-0.35, 0.3],
@@ -75,10 +76,17 @@
         [0.38, 0.35],
         [0.75, -0.2],
       ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+      ],
     },
     {
       name: "Lyra",
       color: "#ffd166",
+      targetAngle: 1.25,
       points: [
         [0.0, -0.75],
         [-0.3, -0.35],
@@ -86,10 +94,19 @@
         [-0.35, 0.45],
         [0.32, 0.48],
       ],
+      edges: [
+        [0, 1],
+        [0, 2],
+        [1, 2],
+        [1, 3],
+        [2, 4],
+        [3, 4],
+      ],
     },
     {
       name: "Cygnus",
       color: "#7df9ff",
+      targetAngle: 2.1,
       points: [
         [0.0, -0.78],
         [0.0, -0.15],
@@ -97,10 +114,17 @@
         [-0.72, -0.1],
         [0.72, -0.1],
       ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [3, 1],
+        [1, 4],
+      ],
     },
     {
       name: "Orion",
       color: "#a5b4fc",
+      targetAngle: 3.6,
       points: [
         [-0.45, -0.72],
         [0.45, -0.68],
@@ -110,10 +134,21 @@
         [-0.42, 0.72],
         [0.45, 0.68],
       ],
+      edges: [
+        [0, 1],
+        [0, 2],
+        [1, 4],
+        [2, 3],
+        [3, 4],
+        [2, 5],
+        [4, 6],
+        [5, 6],
+      ],
     },
     {
       name: "Draco",
       color: "#6ee7b7",
+      targetAngle: 4.85,
       points: [
         [-0.7, -0.5],
         [-0.45, -0.15],
@@ -123,8 +158,41 @@
         [0.72, 0.25],
         [0.35, 0.62],
       ],
+      edges: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5, 6],
+        [6, 3],
+      ],
     },
   ];
+
+  function drawHiddenConstellationHint(cx, cy, maxRadius) {
+    if (level > STAR_PATTERNS.length) return;
+    const pattern = STAR_PATTERNS[level - 1];
+    const diff = Math.abs(Math.atan2(Math.sin(starWheelAngle - pattern.targetAngle), Math.cos(starWheelAngle - pattern.targetAngle)));
+    const proximity = Math.max(0, 1 - diff / 1.2);
+    const alpha = 0.06 + proximity * 0.42;
+
+    ctx.save();
+    ctx.strokeStyle = pattern.color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.5 + proximity * 1.2;
+    ctx.setLineDash([4, 6]);
+    for (const [a, b] of pattern.edges) {
+      const p1 = pattern.points[a];
+      const p2 = pattern.points[b];
+      ctx.beginPath();
+      ctx.moveTo(cx + p1[0] * maxRadius, cy + p1[1] * maxRadius);
+      ctx.lineTo(cx + p2[0] * maxRadius, cy + p2[1] * maxRadius);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
 
   function spawnConstellation(lvl) {
     nodes = [];
@@ -709,6 +777,7 @@
 
     drawLabEquipment();
     drawPlanisphereBoard();
+    drawHiddenConstellationHint(width / 2, height / 2, Math.min(width, height) * 0.23);
     drawPlanisphereRings();
     drawStarWheel();
 
