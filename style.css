@@ -83,6 +83,54 @@ body {
   color: var(--accent-cyan);
 }
 
+/* Phase 13 & 14: Anode Heat Bar & Warning */
+.heat-item {
+  min-width: 112px;
+}
+
+.heat-bar {
+  width: 100%;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.heat-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9e44 0%, #ff5a36 65%, #ff2a2a 100%);
+  box-shadow: 0 0 8px rgba(255, 110, 40, 0.6);
+  transition: width 0.15s ease;
+}
+
+.heat-warning {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 90, 54, 0.75);
+  background: rgba(60, 12, 12, 0.78);
+  color: #ffb4a2;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  box-shadow: 0 0 18px rgba(255, 58, 32, 0.45);
+  animation: warningPulse 0.85s ease-in-out infinite;
+}
+
+.heat-warning.critical {
+  border-color: #ff2a2a;
+  background: rgba(110, 10, 10, 0.88);
+  color: #ffe5e0;
+  animation-duration: 0.42s;
+}
+
+@keyframes warningPulse {
+  0%, 100% { opacity: 0.65; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
 .icon-btn {
   pointer-events: auto;
   width: 42px;
