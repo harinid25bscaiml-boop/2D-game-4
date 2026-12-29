@@ -40,6 +40,10 @@
   // Interaction
   const pointer = { x: 0, y: 0, down: false };
   let activeNodeIndex = null;
+  let starWheelAngle = 0;
+  let isDraggingWheel = false;
+  let wheelDragStartAngle = 0;
+  let wheelStartAngle = 0;
 
   function resize() {
     width = window.innerWidth;
@@ -194,6 +198,16 @@
       activeNodeIndex = hit;
     } else {
       activeNodeIndex = null;
+      const cx = width / 2;
+      const cy = height / 2;
+      const dist = Math.hypot(pointer.x - cx, pointer.y - cy);
+      const outerR = Math.min(width, height) * 0.41;
+      const innerR = Math.min(width, height) * 0.25;
+      if (dist >= innerR && dist <= outerR + 24) {
+        isDraggingWheel = true;
+        wheelDragStartAngle = Math.atan2(pointer.y - cy, pointer.x - cx);
+        wheelStartAngle = starWheelAngle;
+      }
     }
   });
 
@@ -213,6 +227,14 @@
       }
     }
 
+    if (isDraggingWheel) {
+      const cx = width / 2;
+      const cy = height / 2;
+      const currentAngle = Math.atan2(pointer.y - cy, pointer.x - cx);
+      starWheelAngle = wheelStartAngle + (currentAngle - wheelDragStartAngle);
+      return;
+    }
+
     if (pointer.down && activeNodeIndex !== null) {
       const hit = findNodeAt(pointer.x, pointer.y);
       if (hit !== null && hit !== activeNodeIndex) {
@@ -224,11 +246,28 @@
 
   window.addEventListener("pointerup", () => {
     pointer.down = false;
+    isDraggingWheel = false;
   });
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (gameState !== STATE.PLAYING) return;
+      e.preventDefault();
+      starWheelAngle += e.deltaY * 0.002;
+    },
+    { passive: false }
+  );
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "p" || e.key === "P" || e.key === "Escape") {
       if (gameState !== STATE.MENU) togglePause();
+    } else if (gameState === STATE.PLAYING) {
+      if (e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") {
+        starWheelAngle -= 0.12;
+      } else if (e.key === "e" || e.key === "E" || e.key === "ArrowRight") {
+        starWheelAngle += 0.12;
+      }
     }
   });
 
@@ -453,6 +492,73 @@
     }
   }
 
+  function drawStarWheel() {
+    const cx = width / 2;
+    const cy = height / 2;
+    const outerR = Math.min(width, height) * 0.4;
+    const innerR = Math.min(width, height) * 0.27;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(starWheelAngle);
+
+    // Translucent circular mesh band
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2, true);
+    ctx.fillStyle = "rgba(12, 22, 48, 0.38)";
+    ctx.fill();
+
+    // Outer & inner rim rings
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.25)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Concentric mesh ring
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = "rgba(255, 209, 102, 0.2)";
+    ctx.beginPath();
+    ctx.arc(0, 0, (outerR + innerR) / 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Radial mesh spokes & degree ticks
+    const totalTicks = 72;
+    for (let i = 0; i < totalTicks; i++) {
+      const angle = (i / totalTicks) * Math.PI * 2;
+      const isMajor = i % 6 === 0;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      ctx.strokeStyle = isMajor
+        ? "rgba(255, 209, 102, 0.55)"
+        : "rgba(92, 225, 230, 0.22)";
+      ctx.lineWidth = isMajor ? 1.5 : 1;
+
+      ctx.beginPath();
+      ctx.moveTo(cos * (isMajor ? innerR : outerR - 8), sin * (isMajor ? innerR : outerR - 8));
+      ctx.lineTo(cos * outerR, sin * outerR);
+      ctx.stroke();
+
+      if (isMajor) {
+        ctx.fillStyle = "rgba(255, 209, 102, 0.75)";
+        ctx.beginPath();
+        ctx.arc(cos * (outerR - 14), sin * (outerR - 14), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
   function drawPlanisphereRings() {
     const cx = width / 2;
     const cy = height / 2;
@@ -491,6 +597,7 @@
 
     drawLabEquipment();
     drawPlanisphereRings();
+    drawStarWheel();
 
     if (gameState === STATE.MENU) return;
 
